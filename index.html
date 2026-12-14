@@ -1,4 +1,3 @@
-html
 <!doctype html>
 <html lang="en">
 <head>
@@ -24,6 +23,7 @@ html
     button, input, textarea, select { font: inherit; }
     button { padding: .35rem .65rem; margin: .15rem .25rem .15rem 0; }
     input[type="text"], textarea, select { max-width: 100%; padding: .45rem; }
+    input[type="file"] { max-width: 100%; }
     textarea { width: 100%; }
     pre, .message { white-space: pre-wrap; overflow-wrap: anywhere; }
     .message { border-bottom: 1px solid #8885; padding: .75rem 0; }
@@ -38,7 +38,7 @@ html
   <p>Your handoff, drafts, and chat are saved in this browser. Download backups regularly.</p>
   <p>
     <a href="https://platform.openai.com/settings/organization/billing/overview"
-      target="_blank" rel="noopener noreferrer">OpenAI billing and credits</a>
+       target="_blank" rel="noopener noreferrer">OpenAI billing and credits</a>
   </p>
 
   <section>
@@ -68,7 +68,7 @@ html
     <button type="button" id="backup">Back up workspace</button>
 
     <label>Restore a workspace backup
-      <input id="restore" type="file" accept=".json">
+      <input id="restore" type="file" accept=".json,application/json">
     </label>
   </section>
 
@@ -77,18 +77,28 @@ html
     <div id="thread" aria-label="Conversation"></div>
 
     <form id="chat">
-      <label>Attach to this request
+      <label>Attach a saved Markdown document
         <select id="attachment"></select>
       </label>
 
-      <p><small>Saved HANDOFF.md is included automatically. Attach a chapter when its exact wording matters.</small></p>
+      <label>Attach a PDF for this message (max 5 MB)
+        <input id="pdf" type="file" accept=".pdf,application/pdf"
+               aria-describedby="attachmentHelp">
+      </label>
+
+      <p id="attachmentHelp">
+        <small>
+          HANDOFF.md is included automatically. A PDF is sent for this message only.
+          It is not saved in your workspace or backup.
+        </small>
+      </p>
 
       <label>Message
         <textarea id="prompt" rows="4" maxlength="24000" required
-          placeholder="Create chapter-03-outline.md from my handoff."></textarea>
+          placeholder="Read the attached PDF and create pdf-notes.md."></textarea>
       </label>
 
-      <button id="send">Send</button>
+      <button id="send" type="submit">Send</button>
       <button type="button" id="newChat">New chat</button>
     </form>
 
@@ -107,6 +117,8 @@ html
     const $ = id => document.getElementById(id);
     const KEY = "writing-workspace-v1";
     const HANDOFF = "HANDOFF.md";
+    const MAX_PDF_BYTES = 5 * 1024 * 1024;
+
     const limit = name => name === HANDOFF ? 30000 : 60000;
     const validName = name =>
       typeof name === "string" && /^[a-z0-9][a-z0-9_-]{0,79}\.md$/i.test(name);
@@ -166,7 +178,7 @@ html
 
       for (const [id, label] of [
         ["docs", "Select a file"],
-        ["attachment", "No extra file"]
+        ["attachment", "No extra Markdown document"]
       ]) {
         const menu = $(id);
         const previous = menu.value;
@@ -214,7 +226,7 @@ html
       for (const id of [
         "send", "newChat", "newDoc", "saveDoc", "deleteDoc", "importMd",
         "restore", "apply", "discard", "prompt", "attachment", "docs",
-        "filename", "editor"
+        "filename", "editor", "pdf"
       ]) {
         $(id).disabled = value;
       }
@@ -232,9 +244,43 @@ html
 
       link.href = url;
       link.download = name;
+      document.body.append(link);
       link.click();
+      link.remove();
 
       setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+
+    function readPdf(file) {
+      if (!file) return Promise.resolve(null);
+
+      if (!/\.pdf$/i.test(file.name) || file.name.length > 180 ||
+          file.size === 0 || file.size > MAX_PDF_BYTES) {
+        return Promise.reject(new Error("Choose a nonempty PDF no larger than 5 MB."));
+      }
+
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+
+        reader.onload = () => {
+          const dataUrl = String(reader.result);
+          const comma = dataUrl.indexOf(",");
+
+          if (comma === -1) {
+            reject(new Error("Could not encode the PDF."));
+            return;
+          }
+
+          resolve({
+            name: file.name,
+            base64: dataUrl.slice(comma + 1)
+          });
+        };
+
+        reader.onerror = () => reject(new Error("Could not read the PDF."));
+        reader.onabort = () => reject(new Error("PDF reading was cancelled."));
+        reader.readAsDataURL(file);
+      });
     }
 
     $("docs").onchange = () => openDoc($("docs").value);
@@ -301,6 +347,7 @@ html
 
         for (const file of files) {
           const name = file.name.replace(/\.markdown$/i, ".md");
+
           if (!validName(name) || file.size > 240000) {
             throw new Error(`Unsupported or oversized file: ${file.name}`);
           }
@@ -308,6 +355,7 @@ html
 
           const text = await file.text();
           if (text.length > limit(name)) throw new Error(`${name} is too long.`);
+
           docs[name] = text;
           latest = name;
         }
@@ -348,6 +396,7 @@ html
         refreshMenus();
         openDoc(Object.hasOwn(state.docs, HANDOFF) ? HANDOFF : "");
         clearProposal();
+        $("pdf").value = "";
         renderChat();
         status("Workspace restored.");
       } catch (error) {
@@ -366,6 +415,7 @@ html
       try {
         persist({ ...state, messages: [] });
         clearProposal();
+        $("pdf").value = "";
         renderChat();
         status("Fresh chat. Your documents are unchanged.");
       } catch (error) {
@@ -383,12 +433,16 @@ html
 
       const contextDocs = state.docs;
       const attached = $("attachment").value;
+      const pdfFile = $("pdf").files[0];
       const next = [...state.messages, { role: "user", content }];
 
       setBusy(true);
-      status("Writing…");
+      status(pdfFile ? "Reading PDF and preparing your request…" : "Writing…");
 
       try {
+        const pdf = await readPdf(pdfFile);
+        if (pdf) status("Sending PDF and waiting for a reply…");
+
         const response = await fetch("/api/chat", {
           method: "POST",
           headers: {
@@ -404,13 +458,14 @@ html
             reference: attached
               ? { name: attached, content: contextDocs[attached] }
               : null,
-            filenames: Object.keys(contextDocs)
+            filenames: Object.keys(contextDocs),
+            pdf
           })
         });
 
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok) {
-          throw new Error(result.error || "The server did not finish the request.");
+        const result = await response.json().catch(() => null);
+        if (!response.ok || !result) {
+          throw new Error(result?.error || "The server did not finish the request.");
         }
 
         const updated = {
@@ -434,6 +489,7 @@ html
 
         renderChat();
         $("prompt").value = "";
+        $("pdf").value = "";
 
         if (result.action !== "none") {
           pending = { ...result, original: contextDocs[result.filename] };
@@ -449,6 +505,7 @@ html
 
         status(usage + warning);
       } catch (error) {
+        // Keep the prompt and PDF selected so you can retry.
         status(error.message);
       } finally {
         setBusy(false);

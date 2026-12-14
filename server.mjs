@@ -8,10 +8,8 @@ const MODEL = process.env.OPENAI_MODEL || "gpt-5-mini";
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.RENDER === "true" ? "0.0.0.0" : "127.0.0.1";
 
-if (!API_KEY || !PASSWORD || PASSWORD.length < 20) {
-  throw new Error(
-    "Set OPENAI_API_KEY and APP_PASSWORD. Use a password at least 20 characters long.",
-  );
+if (!API_KEY || !PASSWORD?.trim()) {
+  throw new Error("Set OPENAI_API_KEY and APP_PASSWORD.");
 }
 
 const page = await readFile(new URL("./index.html", import.meta.url));
@@ -19,7 +17,8 @@ const HANDOFF = "HANDOFF.md";
 const MAX_HANDOFF = 30_000;
 const MAX_DOC = 60_000;
 const MAX_MESSAGE = 24_000;
-const MAX_BODY = 2 * 1024 * 1024;
+const MAX_BODY = 8 * 1024 * 1024;
+const MAX_PDF_BYTES = 5 * 1024 * 1024;
 
 const validName = (name) =>
   typeof name === "string" && /^[a-z0-9][a-z0-9_-]{0,79}\.md$/i.test(name);
@@ -150,7 +149,39 @@ const server = createServer(async (req, res) => {
     return;
   }
 
-  const { messages, handoff, reference, filenames } = body || {};
+ const { messages, handoff, reference, filenames, pdf = null } = body || {};
+
+ let pdfInput = null;
+
+ if (pdf !== null) {
+   if (
+     typeof pdf?.name !== "string" ||
+     pdf.name.length > 180 ||
+     !/\.pdf$/i.test(pdf.name) ||
+     typeof pdf?.base64 !== "string" ||
+     pdf.base64.length > 4 * Math.ceil(MAX_PDF_BYTES / 3) ||
+     !/^[A-Za-z0-9+/]+={0,2}$/.test(pdf.base64)
+   ) {
+     return json(res, 400, { error: "Choose a PDF no larger than 5 MB." });
+   }
+
+   const bytes = Buffer.from(pdf.base64, "base64");
+
+   if (
+     bytes.length > MAX_PDF_BYTES ||
+     !bytes.subarray(0, 1024).includes(Buffer.from("%PDF-"))
+   ) {
+     return json(res, 400, {
+       error: "This file isn't a valid PDF under 5 MB.",
+     });
+   }
+
+   pdfInput = {
+     type: "input_file",
+     filename: pdf.name,
+     file_data: `data:application/pdf;base64,${pdf.base64}`,
+   };
+ }
 
   if (
     !Array.isArray(messages) ||
@@ -207,7 +238,14 @@ const server = createServer(async (req, res) => {
               "Workspace reference data:\n" +
               JSON.stringify({ handoff, reference, filenames }),
           },
-          ...messages.map(({ role, content }) => ({ role, content })),
+          ...messages.map(({ role, content }, index) =>
+            pdfInput && index === messages.length - 1
+              ? {
+                  role,
+                  content: [{ type: "input_text", text: content }, pdfInput],
+                }
+              : { role, content },
+          ),
         ],
         text: {
           format: {
