@@ -1,0 +1,7 @@
+gitignore
+.env
+.env.*
+node_modules/
+HANDOFF.md
+drafts/
+writing-workspace*.json
