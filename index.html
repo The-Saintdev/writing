@@ -1,140 +1,519 @@
+html
 <!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a0a0b">
   <title>Writing Chat</title>
+
   <style>
-    :root { color-scheme: light dark; }
+    :root {
+      color-scheme: dark;
+      --bg: #0a0a0b;
+      --panel: #101011;
+      --raised: #181819;
+      --hover: #1c1c1e;
+      --line: #29292c;
+      --text: #f1f0ee;
+      --muted: #aaa8a5;
+      --accent: #e2d5bd;
+      --danger: #f4aaa1;
+      --radius: 12px;
+    }
+
     * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+
     body {
-      max-width: 1000px;
-      margin: 2rem auto;
-      padding: 0 1rem 3rem;
-      font: 16px/1.5 system-ui, sans-serif;
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 15px/1.55 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
-    h1, h2 { line-height: 1.2; }
-    section {
-      margin-top: 1.5rem;
-      padding-top: 1rem;
-      border-top: 1px solid #8887;
-    }
-    label { display: block; margin: .6rem 0; }
+
     button, input, textarea, select { font: inherit; }
-    button { padding: .35rem .65rem; margin: .15rem .25rem .15rem 0; }
-    input[type="text"], textarea, select { max-width: 100%; padding: .45rem; }
-    input[type="file"] { max-width: 100%; }
-    textarea { width: 100%; }
-    pre, .message { white-space: pre-wrap; overflow-wrap: anywhere; }
-    .message { border-bottom: 1px solid #8885; padding: .75rem 0; }
-    .message strong { display: block; margin-bottom: .3rem; }
-    #thread { max-height: 55vh; overflow: auto; }
-    #preview { max-height: 50vh; overflow: auto; padding: .5rem; }
-    #status { min-height: 1.5em; }
+    button, input, textarea, select, a { -webkit-tap-highlight-color: transparent; }
+    button, a { touch-action: manipulation; }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 3px;
+    }
+
+    button, .button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: .4rem;
+      min-height: 38px;
+      padding: .45rem .75rem;
+      color: var(--text);
+      background: var(--raised);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      text-decoration: none;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    button:hover, .button:hover { background: var(--hover); }
+    button:disabled, select:disabled { opacity: .5; cursor: not-allowed; }
+
+    .primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #15120e;
+      font-weight: 650;
+    }
+
+    .primary:hover { background: #f0e6d2; border-color: #f0e6d2; }
+    .quiet { background: transparent; color: var(--muted); }
+    .danger { color: var(--danger); }
+    .muted { color: var(--muted); }
+
+    .app {
+      display: grid;
+      grid-template-columns: 248px minmax(0, 1fr);
+      min-height: 100vh;
+      height: 100dvh;
+    }
+
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+      min-height: 0;
+      padding: 1.25rem 1rem;
+      border-right: 1px solid var(--line);
+      background: var(--panel);
+    }
+
+    .brand { display: flex; gap: .7rem; align-items: center; }
+
+    .mark {
+      display: grid;
+      place-items: center;
+      flex: 0 0 38px;
+      height: 38px;
+      border: 1px solid #49433a;
+      border-radius: 10px;
+      background: #201d18;
+      color: var(--accent);
+      font: 600 22px/1 Georgia, serif;
+    }
+
+    .brand strong { display: block; font-size: 15px; }
+    .brand span:not(.mark) { display: block; color: var(--muted); font-size: 12px; }
+
+    .library {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      flex: 1;
+    }
+
+    .library-head, .topbar, .dialog-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: .75rem;
+    }
+
+    .library-head { margin-bottom: .65rem; }
+    .library-head h2 { margin: 0; font-size: 13px; color: var(--muted); font-weight: 600; }
+
+    .files {
+      display: grid;
+      align-content: start;
+      gap: 4px;
+      min-height: 0;
+      overflow: auto;
+      padding: 4px;
+      margin: 0 -4px;
+    }
+
+    .file {
+      display: flex;
+      justify-content: flex-start;
+      width: 100%;
+      min-width: 0;
+      text-align: left;
+      background: transparent;
+      border-color: transparent;
+    }
+
+    .file:hover { border-color: var(--line); }
+    .file span:last-child { overflow: hidden; text-overflow: ellipsis; }
+    .file-icon { color: var(--muted); flex: 0 0 auto; }
+
+    .sidebar-footer {
+      display: grid;
+      gap: .45rem;
+      border-top: 1px solid var(--line);
+      padding-top: 1rem;
+    }
+
+    .sidebar-footer button, .sidebar-footer a { justify-content: flex-start; }
+    .empty-files { margin: .25rem; color: var(--muted); font-size: 13px; }
+
+    .main {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      min-width: 0;
+      min-height: 0;
+    }
+
+    .topbar {
+      min-height: 67px;
+      padding: .75rem 1.4rem;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .topbar h1 { margin: 0; font-size: 15px; font-weight: 650; }
+    .topbar p { margin: .15rem 0 0; font-size: 12px; color: var(--muted); }
+
+    #thread { overflow: auto; min-height: 0; padding: 2rem 1.25rem; }
+
+    .thread-inner, .composer-wrap {
+      width: min(100%, 760px);
+      margin: 0 auto;
+    }
+
+    .welcome { padding: clamp(1rem, 8vh, 5rem) 0 1rem; }
+    .welcome .kicker { color: var(--accent); font-size: 12px; letter-spacing: .08em; }
+    .welcome h2 {
+      margin: .5rem 0;
+      font: 400 clamp(2rem, 5vw, 3.3rem)/1.08 Georgia, serif;
+      letter-spacing: -.025em;
+    }
+
+    .welcome p { max-width: 45ch; color: var(--muted); }
+    .suggestions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1.25rem; }
+    .suggestions button { white-space: normal; text-align: left; }
+
+    .message { margin-bottom: 1.35rem; }
+    .message.you { margin-left: auto; max-width: min(87%, 620px); }
+    .message.writing { max-width: 100%; }
+
+    .message-name {
+      display: block;
+      margin: 0 0 .4rem;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 650;
+    }
+
+    .message-text {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      font-size: 15px;
+      line-height: 1.72;
+    }
+
+    .you .message-text {
+      background: var(--raised);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: .65rem .9rem;
+    }
+
+    .bottom { padding: .25rem 1.25rem .8rem; background: var(--bg); }
+
+    .composer {
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      background: var(--panel);
+    }
+
+    .composer:focus-within { border-color: #5c554a; }
+
+    textarea, input[type="text"], select {
+      color: var(--text);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--bg);
+    }
+
+    textarea, input[type="text"] { width: 100%; padding: .65rem .75rem; }
+    textarea { resize: vertical; }
+
+    #prompt {
+      display: block;
+      min-height: 74px;
+      max-height: 230px;
+      padding: .9rem 1rem .55rem;
+      border: 0;
+      background: transparent;
+      outline: none;
+    }
+
+    .composer-tools {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: .45rem;
+      padding: .45rem .65rem .65rem;
+    }
+
+    #attachment {
+      min-width: 0;
+      max-width: 210px;
+      min-height: 38px;
+      padding: 0 .55rem;
+      font-size: 13px;
+    }
+
+    #send { margin-left: auto; min-width: 74px; }
+    #pdfLabel { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+    #status {
+      margin: .35rem 0 0;
+      min-height: 1.3em;
+      font-size: 12px;
+      color: var(--muted);
+      overflow-wrap: anywhere;
+    }
+
+    #status.error { color: var(--danger); }
+
+    .pending-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: .75rem;
+      margin-bottom: .5rem;
+      padding: .45rem .65rem .45rem .8rem;
+      border: 1px solid #49433a;
+      border-radius: 10px;
+      background: #1a1814;
+      font-size: 13px;
+      overflow-wrap: anywhere;
+    }
+
+    dialog {
+      width: min(740px, calc(100% - 1.5rem));
+      max-height: calc(100dvh - 1.5rem);
+      padding: 0;
+      color: var(--text);
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 15px;
+    }
+
+    dialog::backdrop { background: #000b; }
+    .dialog-head { padding: .8rem 1rem; border-bottom: 1px solid var(--line); }
+    .dialog-head h2 { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
+    .dialog-body { padding: 1rem; }
+    .field { display: block; margin-bottom: .8rem; }
+    .field span { display: block; margin-bottom: .35rem; color: var(--muted); font-size: 13px; }
+    .editor-text { min-height: 180px; max-height: 54dvh; line-height: 1.6; }
+    .dialog-tools { display: flex; flex-wrap: wrap; gap: .45rem; }
+    .dialog-note { margin: .65rem 0 0; color: var(--muted); font-size: 13px; }
+    .dialog-note.error { color: var(--danger); }
+
+    #preview {
+      max-height: 52dvh;
+      overflow: auto;
+      padding: .8rem;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--bg);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      font: inherit;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    @media (max-width: 720px) {
+      .app { grid-template-columns: 1fr; height: auto; min-height: 100dvh; }
+      .sidebar { gap: .85rem; padding: .85rem; border-right: 0; border-bottom: 1px solid var(--line); }
+      .files { max-height: 124px; }
+      .sidebar-footer { display: flex; flex-wrap: wrap; gap: .35rem; padding-top: .6rem; }
+      .sidebar-footer button, .sidebar-footer a { font-size: 12px; min-height: 34px; }
+      .main { min-height: 70dvh; grid-template-rows: auto minmax(260px, 1fr) auto; }
+      .topbar { min-height: 58px; padding: .6rem .85rem; }
+      #thread { padding: 1rem .85rem; }
+      .bottom { padding: .25rem .75rem .75rem; position: sticky; bottom: 0; }
+      #attachment { max-width: 150px; }
+      #pdfLabel { max-width: 110px; }
+      #filename, #editor, #prompt { font-size: 16px; }
+    }
   </style>
 </head>
+
 <body>
-  <h1>Writing Chat</h1>
-  <p>Your handoff, drafts, and chat are saved in this browser. Download backups regularly.</p>
-  <p>
-    <a href="https://platform.openai.com/settings/organization/billing/overview"
-       target="_blank" rel="noopener noreferrer">OpenAI billing and credits</a>
-  </p>
+  <div class="app">
+    <aside class="sidebar" aria-label="Workspace">
+      <div class="brand">
+        <span class="mark" aria-hidden="true">W</span>
+        <div>
+          <strong>Writing Chat</strong>
+          <span>Personal workspace</span>
+        </div>
+      </div>
 
-  <section>
-    <h2>Documents</h2>
+      <section class="library" aria-labelledby="libraryTitle">
+        <div class="library-head">
+          <h2 id="libraryTitle">Documents</h2>
+          <button id="newDoc" type="button" class="quiet">+ New</button>
+        </div>
+        <div id="files" class="files"></div>
+      </section>
 
-    <label>Open a document
-      <select id="docs"></select>
-    </label>
+      <div class="sidebar-footer">
+        <button id="importButton" type="button" class="quiet">Import Markdown</button>
+        <button id="backup" type="button" class="quiet">Back up workspace</button>
+        <button id="restoreButton" type="button" class="quiet">Restore backup</button>
+        <a class="button quiet"
+           href="https://platform.openai.com/settings/organization/billing/overview"
+           target="_blank" rel="noopener noreferrer">API billing ↗</a>
+      </div>
 
-    <label>Filename
-      <input id="filename" type="text" placeholder="chapter-03.md" maxlength="83">
-    </label>
+      <input id="importMd" type="file" accept=".md,.markdown" multiple hidden>
+      <input id="restore" type="file" accept=".json,application/json" hidden>
+    </aside>
 
-    <label>Document text
-      <textarea id="editor" rows="10" placeholder="Paste your handoff or draft here."></textarea>
-    </label>
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <h1>Chat</h1>
+          <p id="memoryStatus">Add a handoff to keep context between chats.</p>
+        </div>
+        <button id="newChat" type="button" class="quiet">New chat</button>
+      </header>
 
-    <button type="button" id="newDoc">New document</button>
-    <button type="button" id="saveDoc">Save document</button>
-    <button type="button" id="downloadDoc">Download document</button>
-    <button type="button" id="deleteDoc">Delete selected</button>
+      <div id="thread" tabindex="0" aria-label="Conversation">
+        <div class="thread-inner">
+          <div id="welcome" class="welcome">
+            <span class="kicker">WORKSPACE</span>
+            <h2>What are we writing?</h2>
+            <p>Pick up a draft, think through a scene, or leave a note for the next session.</p>
+            <div class="suggestions">
+              <button type="button" class="quiet"
+                data-prompt="Read my handoff and tell me where we left off.">Where did we leave off?</button>
+              <button type="button" class="quiet"
+                data-prompt="Create a Markdown outline for the next chapter. Use the handoff for continuity.">Outline the next chapter</button>
+            </div>
+          </div>
+          <div id="messages" role="log" aria-live="polite"></div>
+        </div>
+      </div>
 
-    <label>Import Markdown files
-      <input id="importMd" type="file" accept=".md,.markdown" multiple>
-    </label>
+      <div class="bottom">
+        <div class="composer-wrap">
+          <div id="pendingBar" class="pending-bar" hidden>
+            <span id="pendingLabel"></span>
+            <button id="review" type="button">Review</button>
+          </div>
 
-    <button type="button" id="backup">Back up workspace</button>
+          <form id="chat" class="composer">
+            <label class="sr-only" for="prompt">Message</label>
+            <textarea id="prompt" rows="2" maxlength="24000" required
+              placeholder="Write a message…"></textarea>
 
-    <label>Restore a workspace backup
-      <input id="restore" type="file" accept=".json,application/json">
-    </label>
-  </section>
+            <div class="composer-tools">
+              <label class="sr-only" for="attachment">Attach Markdown document</label>
+              <select id="attachment" title="Attach a saved Markdown document"></select>
 
-  <section>
-    <h2>Chat</h2>
-    <div id="thread" aria-label="Conversation"></div>
+              <button id="pickPdf" type="button" class="quiet"
+                title="Attach a PDF up to 5 MB for this message only">
+                <span id="pdfLabel">Attach PDF</span>
+              </button>
 
-    <form id="chat">
-      <label>Attach a saved Markdown document
-        <select id="attachment"></select>
+              <button id="removePdf" type="button" class="quiet" hidden>Remove PDF</button>
+              <input id="pdf" type="file" accept=".pdf,application/pdf" hidden>
+
+              <button id="send" class="primary" type="submit">Send</button>
+            </div>
+          </form>
+
+          <p id="status" role="status" aria-live="polite">
+            Documents are saved in this browser. PDFs are sent only for the current request.
+          </p>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <dialog id="docDialog" aria-labelledby="docTitle">
+    <div class="dialog-head">
+      <h2 id="docTitle">Document</h2>
+      <button id="closeDoc" class="quiet" type="button">Close</button>
+    </div>
+    <div class="dialog-body">
+      <label class="field">
+        <span>Filename</span>
+        <input id="filename" type="text" maxlength="83" placeholder="chapter-03.md">
       </label>
-
-      <label>Attach a PDF for this message (max 5 MB)
-        <input id="pdf" type="file" accept=".pdf,application/pdf"
-               aria-describedby="attachmentHelp">
+      <label class="field">
+        <span>Markdown</span>
+        <textarea id="editor" class="editor-text" rows="13"
+          placeholder="Write or paste your document here."></textarea>
       </label>
+      <div class="dialog-tools">
+        <button id="saveDoc" type="button" class="primary">Save document</button>
+        <button id="downloadDoc" type="button">Download</button>
+        <button id="deleteDoc" type="button" class="quiet danger" hidden>Delete</button>
+      </div>
+      <p id="docStatus" class="dialog-note" role="status"></p>
+    </div>
+  </dialog>
 
-      <p id="attachmentHelp">
-        <small>
-          HANDOFF.md is included automatically. A PDF is sent for this message only.
-          It is not saved in your workspace or backup.
-        </small>
-      </p>
-
-      <label>Message
-        <textarea id="prompt" rows="4" maxlength="24000" required
-          placeholder="Read the attached PDF and create pdf-notes.md."></textarea>
-      </label>
-
-      <button id="send" type="submit">Send</button>
-      <button type="button" id="newChat">New chat</button>
-    </form>
-
-    <p id="status" role="status" aria-live="polite"></p>
-  </section>
-
-  <section id="proposal" hidden>
-    <h2 id="proposalTitle">Proposed write</h2>
-    <p>Review the full document below. A replacement overwrites the saved version.</p>
-    <pre id="preview"></pre>
-    <button type="button" id="apply">Apply write</button>
-    <button type="button" id="discard">Discard</button>
-  </section>
+  <dialog id="proposalDialog" aria-labelledby="proposalTitle">
+    <div class="dialog-head">
+      <h2 id="proposalTitle">Proposed write</h2>
+      <button id="closeReview" type="button" class="quiet">Close</button>
+    </div>
+    <div class="dialog-body">
+      <p class="muted">Review the full document before applying. A replacement overwrites the saved version.</p>
+      <pre id="preview"></pre>
+      <div class="dialog-tools">
+        <button id="apply" type="button" class="primary">Apply write</button>
+        <button id="discard" type="button" class="quiet">Discard</button>
+      </div>
+      <p id="proposalStatus" class="dialog-note" role="status"></p>
+    </div>
+  </dialog>
 
   <script>
     const $ = id => document.getElementById(id);
-    const KEY = "writing-workspace-v1";
+    const STORAGE_KEY = "writing-workspace-v1";
     const HANDOFF = "HANDOFF.md";
-    const MAX_PDF_BYTES = 5 * 1024 * 1024;
-
-    const limit = name => name === HANDOFF ? 30000 : 60000;
-    const validName = name =>
-      typeof name === "string" && /^[a-z0-9][a-z0-9_-]{0,79}\.md$/i.test(name);
+    const MAX_PDF = 5 * 1024 * 1024;
 
     let state = { docs: {}, messages: [] };
     let lastSaved = null;
     let storageReady = true;
-    let pending = null;
     let busy = false;
+    let pending = null;
+    let editing = "";
+    let originalText = "";
 
-    function status(text) {
-      $("status").textContent = text;
+    const limit = name => name === HANDOFF ? 30000 : 60000;
+    const validName = name =>
+      typeof name === "string" && /^[a-z0-9][a-z0-9_-]{0,79}\.md$/i.test(name);
+    const hasDoc = name => Object.hasOwn(state.docs, name);
+
+    function note(id, message, error = false) {
+      $(id).textContent = message;
+      $(id).classList.toggle("error", error);
+    }
+
+    function status(message, error = false) {
+      note("status", message, error);
     }
 
     function validWorkspace(data) {
-      return data && typeof data.docs === "object" && data.docs !== null &&
+      return data && data.docs !== null && typeof data.docs === "object" &&
         !Array.isArray(data.docs) &&
         Object.keys(data.docs).length <= 200 &&
         Object.entries(data.docs).every(([name, text]) =>
@@ -146,7 +525,7 @@
     }
 
     try {
-      lastSaved = localStorage.getItem(KEY);
+      lastSaved = localStorage.getItem(STORAGE_KEY);
       if (lastSaved !== null) {
         const loaded = JSON.parse(lastSaved);
         if (!validWorkspace(loaded)) throw new Error("Invalid saved workspace.");
@@ -154,88 +533,106 @@
       }
     } catch {
       storageReady = false;
-      status("Saved storage could not be read. Restore a backup before writing.");
+      status("Saved storage could not be read. Restore a backup before writing.", true);
     }
 
     function persist(next, restoring = false) {
       if (!validWorkspace(next)) throw new Error("Invalid or oversized workspace.");
+
       if (!storageReady && !restoring) {
         throw new Error("Restore a backup before changing unreadable storage.");
       }
-      if (storageReady && localStorage.getItem(KEY) !== lastSaved) {
-        throw new Error("Another tab changed the workspace. Refresh this tab first.");
+
+      if (storageReady && localStorage.getItem(STORAGE_KEY) !== lastSaved) {
+        throw new Error("Another tab changed this workspace. Refresh before saving.");
       }
 
       const snapshot = JSON.stringify(next);
-      localStorage.setItem(KEY, snapshot);
+      localStorage.setItem(STORAGE_KEY, snapshot);
       lastSaved = snapshot;
       storageReady = true;
       state = next;
     }
 
-    function refreshMenus() {
-      const names = Object.keys(state.docs).sort();
+    function renderLibrary() {
+      const names = Object.keys(state.docs).sort((a, b) => {
+        if (a === HANDOFF) return -1;
+        if (b === HANDOFF) return 1;
+        return a.localeCompare(b);
+      });
 
-      for (const [id, label] of [
-        ["docs", "Select a file"],
-        ["attachment", "No extra Markdown document"]
-      ]) {
-        const menu = $(id);
-        const previous = menu.value;
-        menu.replaceChildren(new Option(label, ""));
+      const previous = $("attachment").value;
+      $("files").replaceChildren();
+      $("attachment").replaceChildren(new Option("Attach Markdown", ""));
 
-        for (const name of names) {
-          if (id === "attachment" && name === HANDOFF) continue;
-          menu.add(new Option(name, name));
-        }
-
-        if ([...menu.options].some(option => option.value === previous)) {
-          menu.value = previous;
-        }
+      if (!names.length) {
+        const empty = document.createElement("p");
+        empty.className = "empty-files";
+        empty.textContent = "No documents yet. Create one or import a draft.";
+        $("files").append(empty);
       }
+
+      for (const name of names) {
+        const button = document.createElement("button");
+        const icon = document.createElement("span");
+        const title = document.createElement("span");
+
+        button.type = "button";
+        button.className = "file";
+        button.title = name;
+        icon.className = "file-icon";
+        icon.setAttribute("aria-hidden", "true");
+        icon.textContent = name === HANDOFF ? "◆" : "▤";
+        title.textContent = name;
+
+        button.append(icon, title);
+        button.onclick = () => { if (!busy) openEditor(name); };
+        $("files").append(button);
+
+        if (name !== HANDOFF) $("attachment").add(new Option(name, name));
+      }
+
+      if ([...$("attachment").options].some(option => option.value === previous)) {
+        $("attachment").value = previous;
+      }
+
+      $("memoryStatus").textContent = hasDoc(HANDOFF)
+        ? "HANDOFF.md is included with each message."
+        : "Add a handoff to keep context between chats.";
     }
 
     function renderChat() {
-      $("thread").replaceChildren();
+      $("welcome").hidden = state.messages.length > 0;
+      $("messages").replaceChildren();
 
       for (const message of state.messages) {
-        const wrapper = document.createElement("div");
+        const wrapper = document.createElement("article");
         const label = document.createElement("strong");
         const text = document.createElement("div");
 
-        wrapper.className = "message";
-        label.textContent = message.role === "user" ? "You" : "Assistant";
+        wrapper.className = `message ${message.role === "user" ? "you" : "writing"}`;
+        label.className = "message-name";
+        text.className = "message-text";
+        label.textContent = message.role === "user" ? "You" : "Writing Chat";
         text.textContent = message.content;
 
         wrapper.append(label, text);
-        $("thread").append(wrapper);
+        $("messages").append(wrapper);
       }
 
       $("thread").scrollTop = $("thread").scrollHeight;
     }
 
-    function openDoc(name) {
-      $("docs").value = name;
-      $("filename").value = name;
-      $("editor").value = Object.hasOwn(state.docs, name) ? state.docs[name] : "";
-    }
-
     function setBusy(value) {
       busy = value;
+      $("chat").setAttribute("aria-busy", String(value));
 
       for (const id of [
-        "send", "newChat", "newDoc", "saveDoc", "deleteDoc", "importMd",
-        "restore", "apply", "discard", "prompt", "attachment", "docs",
-        "filename", "editor", "pdf"
-      ]) {
-        $(id).disabled = value;
-      }
-    }
+        "send", "newChat", "newDoc", "importButton", "restoreButton",
+        "prompt", "attachment", "pickPdf", "removePdf", "pdf", "review"
+      ]) $(id).disabled = value;
 
-    function clearProposal() {
-      pending = null;
-      $("proposal").hidden = true;
-      $("preview").textContent = "";
+      $("send").textContent = value ? "Working…" : "Send";
     }
 
     function download(name, contents, type) {
@@ -251,90 +648,88 @@
       setTimeout(() => URL.revokeObjectURL(url), 1500);
     }
 
-    function readPdf(file) {
-      if (!file) return Promise.resolve(null);
+    function openEditor(name = "") {
+      editing = name;
+      originalText = hasDoc(name) ? state.docs[name] : "";
 
-      if (!/\.pdf$/i.test(file.name) || file.name.length > 180 ||
-          file.size === 0 || file.size > MAX_PDF_BYTES) {
-        return Promise.reject(new Error("Choose a nonempty PDF no larger than 5 MB."));
-      }
+      $("docTitle").textContent = name || "New document";
+      $("filename").value = name;
+      $("editor").value = originalText;
+      $("deleteDoc").hidden = !name;
+      note("docStatus", "");
 
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-
-        reader.onload = () => {
-          const dataUrl = String(reader.result);
-          const comma = dataUrl.indexOf(",");
-
-          if (comma === -1) {
-            reject(new Error("Could not encode the PDF."));
-            return;
-          }
-
-          resolve({
-            name: file.name,
-            base64: dataUrl.slice(comma + 1)
-          });
-        };
-
-        reader.onerror = () => reject(new Error("Could not read the PDF."));
-        reader.onabort = () => reject(new Error("PDF reading was cancelled."));
-        reader.readAsDataURL(file);
-      });
+      $("docDialog").showModal();
+      $(name ? "editor" : "filename").focus();
     }
 
-    $("docs").onchange = () => openDoc($("docs").value);
+    function canCloseEditor() {
+      const dirty = $("filename").value.trim() !== editing ||
+        $("editor").value !== originalText;
 
-    $("newDoc").onclick = () => {
-      openDoc("");
-      $("filename").focus();
+      return !dirty || confirm("Close without saving your changes?");
+    }
+
+    $("newDoc").onclick = () => openEditor();
+
+    $("closeDoc").onclick = () => {
+      if (canCloseEditor()) $("docDialog").close();
     };
+
+    $("docDialog").addEventListener("cancel", event => {
+      if (!canCloseEditor()) event.preventDefault();
+    });
 
     $("saveDoc").onclick = () => {
       const name = $("filename").value.trim();
       const text = $("editor").value;
 
       if (!validName(name)) {
-        return status("Use a filename like HANDOFF.md or chapter-03.md.");
+        return note("docStatus", "Use a filename like HANDOFF.md or chapter-03.md.", true);
       }
+
+      if (name.toLowerCase() === HANDOFF.toLowerCase() && name !== HANDOFF) {
+        return note("docStatus", "Use the exact spelling HANDOFF.md for automatic context.", true);
+      }
+
       if (text.length > limit(name)) {
-        return status(`Keep ${name} at or below ${limit(name)} characters.`);
+        return note("docStatus", `Keep ${name} at or below ${limit(name)} characters.`, true);
       }
-      if (Object.hasOwn(state.docs, name) &&
-          !confirm(`Replace the saved version of ${name}?`)) return;
+
+      if (name !== editing && hasDoc(name) && !confirm(`Replace ${name}?`)) return;
 
       try {
         persist({ ...state, docs: { ...state.docs, [name]: text } });
-        refreshMenus();
-        openDoc(name);
+        $("docDialog").close();
+        renderLibrary();
         status(`Saved ${name}.`);
       } catch (error) {
-        status(error.message);
+        note("docStatus", error.message, true);
       }
     };
 
     $("downloadDoc").onclick = () => {
       const name = $("filename").value.trim();
-      if (!validName(name)) return status("Enter a valid Markdown filename.");
+      if (!validName(name)) return note("docStatus", "Enter a valid Markdown filename.", true);
       download(name, $("editor").value, "text/markdown");
     };
 
     $("deleteDoc").onclick = () => {
-      const name = $("docs").value;
-      if (!name || !confirm(`Delete ${name} from this browser?`)) return;
+      if (!editing || !confirm(`Delete ${editing} from this browser?`)) return;
+      const name = editing;
 
       try {
         const docs = { ...state.docs };
         delete docs[name];
-
         persist({ ...state, docs });
-        refreshMenus();
-        openDoc("");
+        $("docDialog").close();
+        renderLibrary();
         status(`Deleted ${name}.`);
       } catch (error) {
-        status(error.message);
+        note("docStatus", error.message, true);
       }
     };
+
+    $("importButton").onclick = () => $("importMd").click();
 
     $("importMd").onchange = async event => {
       const files = Array.from(event.target.files);
@@ -343,41 +738,43 @@
 
       try {
         const docs = { ...state.docs };
-        let latest = "";
+        let imported = 0;
 
         for (const file of files) {
-          const name = file.name.replace(/\.markdown$/i, ".md");
+          let name = file.name.replace(/\.markdown$/i, ".md");
+          if (name.toLowerCase() === HANDOFF.toLowerCase()) name = HANDOFF;
 
           if (!validName(name) || file.size > 240000) {
             throw new Error(`Unsupported or oversized file: ${file.name}`);
           }
+
           if (Object.hasOwn(docs, name) && !confirm(`Replace ${name}?`)) continue;
 
           const text = await file.text();
           if (text.length > limit(name)) throw new Error(`${name} is too long.`);
 
           docs[name] = text;
-          latest = name;
+          imported++;
         }
 
-        if (!latest) return;
-        persist({ ...state, docs });
-        refreshMenus();
-        openDoc(latest);
-        status("Documents imported.");
+        if (imported) {
+          persist({ ...state, docs });
+          renderLibrary();
+          status(`Imported ${imported} ${imported === 1 ? "document" : "documents"}.`);
+        }
       } catch (error) {
-        status(error.message);
+        status(error.message, true);
       } finally {
         event.target.value = "";
         setBusy(false);
       }
     };
 
-    $("backup").onclick = () => download(
-      "writing-workspace.json",
-      JSON.stringify(state, null, 2),
-      "application/json"
-    );
+    $("backup").onclick = () => {
+      download("writing-workspace.json", JSON.stringify(state, null, 2), "application/json");
+    };
+
+    $("restoreButton").onclick = () => $("restore").click();
 
     $("restore").onchange = async event => {
       const file = event.target.files[0];
@@ -393,14 +790,13 @@
       try {
         if (file.size > 10 * 1024 * 1024) throw new Error("Backup is too large.");
         persist(JSON.parse(await file.text()), true);
-        refreshMenus();
-        openDoc(Object.hasOwn(state.docs, HANDOFF) ? HANDOFF : "");
         clearProposal();
-        $("pdf").value = "";
+        clearPdf();
+        renderLibrary();
         renderChat();
         status("Workspace restored.");
       } catch (error) {
-        status(error.message);
+        status(error.message, true);
       } finally {
         event.target.value = "";
         setBusy(false);
@@ -408,28 +804,147 @@
     };
 
     $("newChat").onclick = () => {
-      if (!confirm("Clear the chat? Saved documents will stay. Back up first if needed.")) {
+      if ((state.messages.length || pending) &&
+          !confirm("Clear this chat and any pending proposal? Saved documents will stay.")) {
         return;
       }
 
       try {
         persist({ ...state, messages: [] });
         clearProposal();
-        $("pdf").value = "";
+        clearPdf();
+        $("attachment").value = "";
+        $("prompt").value = "";
         renderChat();
-        status("Fresh chat. Your documents are unchanged.");
+        status("New chat. Your saved documents are unchanged.");
+        $("prompt").focus();
       } catch (error) {
-        status(error.message);
+        status(error.message, true);
       }
     };
+
+    function showPdfName() {
+      const file = $("pdf").files[0];
+      $("pdfLabel").textContent = file ? file.name : "Attach PDF";
+      $("pickPdf").title = file ? file.name : "Attach a PDF up to 5 MB for this message only";
+      $("removePdf").hidden = !file;
+    }
+
+    function clearPdf() {
+      $("pdf").value = "";
+      showPdfName();
+    }
+
+    function validPdf(file) {
+      return /\.pdf$/i.test(file.name) && file.name.length <= 180 &&
+        file.size > 0 && file.size <= MAX_PDF;
+    }
+
+    function readPdf(file) {
+      if (!file) return Promise.resolve(null);
+      if (!validPdf(file)) {
+        return Promise.reject(new Error("Choose a nonempty PDF no larger than 5 MB."));
+      }
+
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+
+        reader.onload = () => {
+          const dataUrl = String(reader.result);
+          const comma = dataUrl.indexOf(",");
+
+          if (comma === -1) {
+            reject(new Error("Could not encode the PDF."));
+            return;
+          }
+
+          resolve({ name: file.name, base64: dataUrl.slice(comma + 1) });
+        };
+
+        reader.onerror = () => reject(new Error("Could not read the PDF."));
+        reader.onabort = () => reject(new Error("PDF reading was cancelled."));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    $("pickPdf").onclick = () => $("pdf").click();
+    $("removePdf").onclick = clearPdf;
+
+    $("pdf").onchange = () => {
+      const file = $("pdf").files[0];
+      if (file && !validPdf(file)) {
+        clearPdf();
+        status("Choose a nonempty PDF no larger than 5 MB.", true);
+        return;
+      }
+      showPdfName();
+      if (file) status("PDF attached for the next message only.");
+    };
+
+    function renderProposal() {
+      $("pendingBar").hidden = !pending;
+      if (!pending) return;
+
+      const verb = pending.action === "create" ? "Create" : "Replace";
+      $("pendingLabel").textContent = `Proposed: ${verb.toLowerCase()} ${pending.filename}`;
+      $("proposalTitle").textContent = `${verb} ${pending.filename}`;
+      $("preview").textContent = pending.content;
+      note("proposalStatus", "");
+    }
+
+    function clearProposal() {
+      pending = null;
+      $("pendingBar").hidden = true;
+      $("preview").textContent = "";
+      if ($("proposalDialog").open) $("proposalDialog").close();
+    }
+
+    $("review").onclick = () => {
+      if (!pending) return;
+      renderProposal();
+      $("proposalDialog").showModal();
+    };
+
+    $("closeReview").onclick = () => $("proposalDialog").close();
+
+    $("discard").onclick = () => {
+      clearProposal();
+      status("Proposal discarded. No document was changed.");
+    };
+
+    $("apply").onclick = () => {
+      if (!pending) return;
+      const { filename, content, original } = pending;
+
+      if (state.docs[filename] !== original) {
+        return note("proposalStatus", "The document changed. Discard this and ask again.", true);
+      }
+
+      try {
+        persist({ ...state, docs: { ...state.docs, [filename]: content } });
+        clearProposal();
+        renderLibrary();
+        status(`Saved ${filename}.`);
+      } catch (error) {
+        note("proposalStatus", error.message, true);
+      }
+    };
+
+    document.querySelectorAll("[data-prompt]").forEach(button => {
+      button.onclick = () => {
+        if (busy) return;
+        $("prompt").value = button.dataset.prompt;
+        $("prompt").focus();
+      };
+    });
 
     $("chat").onsubmit = async event => {
       event.preventDefault();
 
       const content = $("prompt").value.trim();
       if (!content || busy) return;
-      if (!storageReady) return status("Restore your workspace before sending.");
-      if (pending) return status("Apply or discard the proposed write first.");
+      if (!storageReady) return status("Restore your workspace before sending.", true);
+      if (pending) return status("Apply or discard the proposed document first.", true);
 
       const contextDocs = state.docs;
       const attached = $("attachment").value;
@@ -437,7 +952,7 @@
       const next = [...state.messages, { role: "user", content }];
 
       setBusy(true);
-      status(pdfFile ? "Reading PDF and preparing your request…" : "Writing…");
+      status(pdfFile ? "Preparing PDF…" : "Writing…");
 
       try {
         const pdf = await readPdf(pdfFile);
@@ -464,7 +979,8 @@
         });
 
         const result = await response.json().catch(() => null);
-        if (!response.ok || !result) {
+
+        if (!response.ok || !result || typeof result.reply !== "string") {
           throw new Error(result?.error || "The server did not finish the request.");
         }
 
@@ -489,55 +1005,27 @@
 
         renderChat();
         $("prompt").value = "";
-        $("pdf").value = "";
+        clearPdf();
 
-        if (result.action !== "none") {
+        if (["create", "replace"].includes(result.action)) {
           pending = { ...result, original: contextDocs[result.filename] };
-          $("proposalTitle").textContent =
-            `${result.action === "create" ? "Create" : "Replace"} ${result.filename}`;
-          $("preview").textContent = result.content;
-          $("proposal").hidden = false;
+          renderProposal();
         }
 
-        const usage = result.tokens == null
-          ? "Reply ready."
-          : `${result.tokens.toLocaleString()} tokens used.`;
+        const usage = typeof result.tokens === "number"
+          ? `${result.tokens.toLocaleString()} tokens used.`
+          : "Reply ready.";
 
-        status(usage + warning);
+        status(usage + warning, Boolean(warning));
       } catch (error) {
-        // Keep the prompt and PDF selected so you can retry.
-        status(error.message);
+        // Keep the prompt and selected PDF available for retry.
+        status(error.message, true);
       } finally {
         setBusy(false);
       }
     };
 
-    $("apply").onclick = () => {
-      if (!pending) return;
-      const { filename, content, original } = pending;
-
-      if (state.docs[filename] !== original) {
-        return status("The saved document changed. Discard and request a fresh proposal.");
-      }
-
-      try {
-        persist({ ...state, docs: { ...state.docs, [filename]: content } });
-        refreshMenus();
-        openDoc(filename);
-        clearProposal();
-        status(`Saved ${filename}.`);
-      } catch (error) {
-        status(error.message);
-      }
-    };
-
-    $("discard").onclick = () => {
-      clearProposal();
-      status("Proposal discarded. No document was changed.");
-    };
-
-    refreshMenus();
-    if (Object.hasOwn(state.docs, HANDOFF)) openDoc(HANDOFF);
+    renderLibrary();
     renderChat();
   </script>
 </body>
